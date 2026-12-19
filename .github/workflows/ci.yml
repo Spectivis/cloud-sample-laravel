@@ -1,20 +1,33 @@
+# The Laravel tests on every pull request and push to main. A public
+# repository: GitHub's hosted runners cost nothing here, and it cannot call
+# the shared workflows in the private Spectivis/platform.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+    paths-ignore: ["**/*.md"]
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.4'
           extensions: pdo_mysql, pdo_sqlite, mbstring, xml, curl
           coverage: none
-      - run: composer install --no-interaction --prefer-dist
+      - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env && php artisan key:generate
       - run: php artisan test
